@@ -1,0 +1,5 @@
+# Core runtime dependency (Windows 11: pip install -r requirements.txt; Ubuntu: sudo apt install python3-pyqt5)
+PyQt5>=5.15.0
+
+# Optional: only needed when regenerating Windows .ico icons via scripts/generate_icons.py
+# Pillow>=9.0.0

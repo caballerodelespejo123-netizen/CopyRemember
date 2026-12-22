@@ -1,0 +1,12 @@
+{
+  "uuid": "copy-remember-bridge@copyremember.local",
+  "name": "CopyRemember Clipboard Bridge",
+  "description": "Forwards GNOME Wayland clipboard text and image changes in real time to CopyRemember over a private local Unix socket.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48"
+  ],
+  "version": 1
+}

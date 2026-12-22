@@ -1,0 +1,92 @@
+name: Build & Release CopyRemember (Win11 & Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt Pillow pyinstaller
+      - name: Run unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests -v
+      - name: Generate icon
+        run: python scripts/generate_icons.py
+      - name: Build Windows executable
+        run: pyinstaller --clean --noconfirm copy_remember.spec
+      - name: Prepare release asset
+        shell: pwsh
+        run: |
+          Copy-Item "dist/CopyRemember.exe" "dist/CopyRemember-Win11-x64.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CopyRemember-Win11
+          path: dist/CopyRemember-Win11-x64.exe
+
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system Qt runtime libs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-xinerama0 libxcb-cursor0 libxkbcommon-x11-0 libegl1 libgl1
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt Pillow pyinstaller
+      - name: Run unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests -v
+      - name: Generate icon
+        run: python scripts/generate_icons.py
+      - name: Build Linux executable
+        run: pyinstaller --clean --noconfirm copy_remember.spec
+      - name: Package Linux tarball
+        run: |
+          mkdir -p dist/CopyRemember-Linux-x64
+          cp dist/CopyRemember dist/CopyRemember-Linux-x64/CopyRemember
+          cp -r gnome_extension dist/CopyRemember-Linux-x64/
+          mkdir -p dist/CopyRemember-Linux-x64/scripts
+          cp scripts/install_gnome_bridge.sh scripts/install_linux_desktop.sh dist/CopyRemember-Linux-x64/scripts/
+          cp README.md dist/CopyRemember-Linux-x64/
+          tar -czf dist/CopyRemember-Linux-x64.tar.gz -C dist CopyRemember-Linux-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CopyRemember-Linux
+          path: dist/CopyRemember-Linux-x64.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/CopyRemember-Win11-x64.exe
+            release-assets/CopyRemember-Linux-x64.tar.gz
